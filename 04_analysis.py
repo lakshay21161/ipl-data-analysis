@@ -1,11 +1,13 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 04 · Analysis and visualisations
 # MAGIC Questions answered from the gold tables. Under each result, click **+ → Visualization**
-# MAGIC and pick the chart type named in the cell's comment. Add the best charts to a dashboard
-# MAGIC with **Add to dashboard**.
+# MAGIC and pick the chart type named in the cell's comment.
 # MAGIC
-# MAGIC If you changed `CATALOG` or `SCHEMA` in `00_config`, change the `USE` lines below to match.
 
 # COMMAND ----------
 
@@ -110,15 +112,24 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC SELECT CAST(FLOOR(i.runs / 20) * 20 AS INT) AS score_band,
-# MAGIC        COUNT(*) AS matches,
-# MAGIC        ROUND(100 * AVG(m.bat_first_won), 1) AS bat_first_win_pct
-# MAGIC FROM gold_innings_totals i
-# MAGIC JOIN silver_matches m ON i.match_id = m.id
-# MAGIC WHERE i.inning = 1 AND NOT m.is_no_result
-# MAGIC GROUP BY 1
+# MAGIC WITH first_innings AS (
+# MAGIC   SELECT CASE WHEN m.season_year >= 2023 THEN '2023+ (Impact Player era)'
+# MAGIC               ELSE '2008–2022' END                       AS era,
+# MAGIC          CAST(FLOOR(i.runs / 20) * 20 AS INT)            AS band_start,
+# MAGIC          m.bat_first_won
+# MAGIC   FROM gold_innings_totals i
+# MAGIC   JOIN silver_matches m ON i.match_id = m.id
+# MAGIC   WHERE i.inning = 1 AND NOT m.is_no_result
+# MAGIC )
+# MAGIC SELECT era,
+# MAGIC        band_start,
+# MAGIC        CONCAT(band_start, '–', band_start + 19)  AS score_band,
+# MAGIC        COUNT(*)                                  AS matches,
+# MAGIC        ROUND(100 * AVG(bat_first_won), 1)        AS bat_first_win_pct
+# MAGIC FROM first_innings
+# MAGIC GROUP BY era, band_start
 # MAGIC HAVING COUNT(*) >= 10
-# MAGIC ORDER BY score_band;
+# MAGIC ORDER BY band_start, era;
 
 # COMMAND ----------
 
@@ -143,7 +154,7 @@
 # MAGIC GROUP BY batter
 # MAGIC HAVING SUM(runs) >= 1000
 # MAGIC ORDER BY runs DESC
-# MAGIC LIMIT 25;
+# MAGIC LIMIT 10;
 
 # COMMAND ----------
 
